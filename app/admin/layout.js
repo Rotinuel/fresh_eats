@@ -5,7 +5,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import {
   LayoutDashboard, ShoppingBag, Package, Tag, Settings,
-  LogOut, ChefHat, BarChart3, Menu as MenuIcon, X
+  LogOut, ChefHat, Menu as MenuIcon, X
 } from 'lucide-react';
 import { useAdminAuth } from '@/hooks/useAdminAuth';
 import { useState } from 'react';
@@ -20,18 +20,20 @@ const NAV = [
 ];
 
 export default function AdminLayout({ children }) {
-  const { isAuthenticated, logout } = useAdminAuth();
+  const { isAuthenticated, logout, _hasHydrated } = useAdminAuth();
   const router = useRouter();
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
-    if (!isAuthenticated && pathname !== '/admin/login') {
+    if (_hasHydrated && isAuthenticated && pathname !== '/admin/login') {
       router.replace('/admin/login');
     }
-  }, [isAuthenticated, pathname]);
+  }, [isAuthenticated, _hasHydrated, pathname]);
 
   if (pathname === '/admin/login') return children;
+
+  if (!_hasHydrated) return null;
 
   if (!isAuthenticated) return null;
 

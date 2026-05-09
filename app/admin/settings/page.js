@@ -10,7 +10,7 @@ export default function AdminSettingsPage() {
   const { getAuthHeader } = useAdminAuth();
   const [settings, setSettings] = useState({
     store_name: 'FreshEats',
-    delivery_fee: '1500',
+    delivery_fee: '2000',
     min_order_amount: '2000',
     whatsapp_number: '',
     store_open: 'true',
@@ -23,6 +23,8 @@ export default function AdminSettingsPage() {
       .then((r) => r.json())
       .then((data) => {
         if (data.settings) setSettings(data.settings);
+
+        setSettings(data);
       })
       .finally(() => setLoading(false));
   }, []);

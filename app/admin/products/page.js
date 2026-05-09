@@ -51,11 +51,13 @@ export default function AdminProductsPage() {
 
   const update = (e) => {
     const { name, value, type, checked } = e.target;
-    setForm((f) => ({ ...f, [name]: type === 'checkbox' ? checked : value }));
-    // Auto-generate slug from name
-    if (name === 'name') {
-      setForm((f) => ({ ...f, slug: value.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '') }));
-    }
+    setForm((f) => {
+      const updated = { ...f, [name]: type === 'checkbox' ? checked : value };
+      if (name === 'name') {
+        updated.slug = value.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+      }
+      return updated;
+    });
   };
 
   const save = async () => {

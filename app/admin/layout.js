@@ -26,7 +26,7 @@ export default function AdminLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
-    if (_hasHydrated && isAuthenticated && pathname !== '/admin/login') {
+    if (_hasHydrated && !isAuthenticated && pathname !== '/admin/login') {
       router.replace('/admin/login');
     }
   }, [isAuthenticated, _hasHydrated, pathname]);

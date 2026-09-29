@@ -1,16 +1,15 @@
 -- ============================================================
 -- FOOD SALES - SUPABASE SCHEMA
--- Run this in your Supabase SQL editor
+-- Run this in your Supabase SQL editor (safe to run more than once)
 -- ============================================================
 
--- Enable UUID extension
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+-- UUIDs use gen_random_uuid(), built into Postgres — no extension needed
 
 -- ============================================================
 -- CATEGORIES
 -- ============================================================
 CREATE TABLE IF NOT EXISTS categories (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name TEXT NOT NULL,
   slug TEXT UNIQUE NOT NULL,
   description TEXT,
@@ -23,7 +22,7 @@ CREATE TABLE IF NOT EXISTS categories (
 -- PRODUCTS
 -- ============================================================
 CREATE TABLE IF NOT EXISTS products (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   category_id UUID REFERENCES categories(id) ON DELETE SET NULL,
   name TEXT NOT NULL,
   slug TEXT UNIQUE NOT NULL,
@@ -45,7 +44,7 @@ CREATE TABLE IF NOT EXISTS products (
 -- ORDERS
 -- ============================================================
 CREATE TABLE IF NOT EXISTS orders (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   order_number TEXT UNIQUE NOT NULL,
   customer_name TEXT NOT NULL,
   customer_email TEXT NOT NULL,
@@ -77,7 +76,7 @@ CREATE TABLE IF NOT EXISTS orders (
 -- ADMIN USERS (separate from Supabase auth)
 -- ============================================================
 CREATE TABLE IF NOT EXISTS admin_sessions (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   token TEXT UNIQUE NOT NULL,
   expires_at TIMESTAMPTZ NOT NULL,
   created_at TIMESTAMPTZ DEFAULT NOW()
@@ -87,7 +86,7 @@ CREATE TABLE IF NOT EXISTS admin_sessions (
 -- STORE SETTINGS
 -- ============================================================
 CREATE TABLE IF NOT EXISTS store_settings (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   key TEXT UNIQUE NOT NULL,
   value TEXT,
   updated_at TIMESTAMPTZ DEFAULT NOW()
@@ -124,37 +123,45 @@ ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE store_settings ENABLE ROW LEVEL SECURITY;
 -- No policies on admin_sessions: only the service-role key (server) can access it
 ALTER TABLE admin_sessions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON admin_sessions FROM anon, authenticated;
 
 -- Products: public read, service-role write
+DROP POLICY IF EXISTS "Public can read available products" ON products;
 CREATE POLICY "Public can read available products"
   ON products FOR SELECT
   USING (is_available = TRUE);
 
+DROP POLICY IF EXISTS "Service role manages products" ON products;
 CREATE POLICY "Service role manages products"
   ON products FOR ALL
   USING (auth.role() = 'service_role');
 
 -- Categories: public read, service-role write
+DROP POLICY IF EXISTS "Public can read categories" ON categories;
 CREATE POLICY "Public can read categories"
   ON categories FOR SELECT
   TO anon, authenticated
   USING (TRUE);
 
+DROP POLICY IF EXISTS "Service role manages categories" ON categories;
 CREATE POLICY "Service role manages categories"
   ON categories FOR ALL
   USING (auth.role() = 'service_role');
 
 -- Orders: service role only. Orders are created through the API, never directly by the public.
+DROP POLICY IF EXISTS "Service role manages all orders" ON orders;
 CREATE POLICY "Service role manages all orders"
   ON orders FOR ALL
   USING (auth.role() = 'service_role');
 
 -- Store settings: public read
+DROP POLICY IF EXISTS "Public can read settings" ON store_settings;
 CREATE POLICY "Public can read settings"
   ON store_settings FOR SELECT
   TO anon, authenticated
   USING (TRUE);
 
+DROP POLICY IF EXISTS "Service role manages settings" ON store_settings;
 CREATE POLICY "Service role manages settings"
   ON store_settings FOR ALL
   USING (auth.role() = 'service_role');
@@ -170,10 +177,12 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS products_updated_at ON products;
 CREATE TRIGGER products_updated_at
   BEFORE UPDATE ON products
   FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
+DROP TRIGGER IF EXISTS orders_updated_at ON orders;
 CREATE TRIGGER orders_updated_at
   BEFORE UPDATE ON orders
   FOR EACH ROW EXECUTE FUNCTION update_updated_at();

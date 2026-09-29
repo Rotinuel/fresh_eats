@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
-import { createAdminClient } from '@/lib/supabase';
-import { supabase } from '@/lib/supabase';
+import { supabase, createAdminClient } from '@/lib/supabase';
+import { requireAdmin, pick } from '@/lib/auth';
+import { PRODUCT_FIELDS } from '@/lib/fields';
 
 export async function GET(request) {
   try {
@@ -8,14 +9,27 @@ export async function GET(request) {
     const category = url.searchParams.get('category');
     const featured = url.searchParams.get('featured');
     const search = url.searchParams.get('search');
+    const includeHidden = url.searchParams.get('all') === 'true';
 
-    let query = supabase
+    let client = supabase;
+    if (includeHidden) {
+      // Admin view: include unavailable products too
+      const denied = await requireAdmin(request);
+      if (denied) return denied;
+      client = createAdminClient();
+    }
+
+    const filterByCategory = category && category !== 'all';
+
+    let query = client
       .from('products')
-      .select('*, categories(name, slug)')
-      .eq('is_available', true)
+      .select(filterByCategory ? '*, categories!inner(name, slug)' : '*, categories(name, slug)')
       .order('created_at', { ascending: false });
 
-    if (category && category !== 'all') {
+    if (!includeHidden) {
+      query = query.eq('is_available', true);
+    }
+    if (filterByCategory) {
       query = query.eq('categories.slug', category);
     }
     if (featured === 'true') {
@@ -36,10 +50,8 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const authHeader = request.headers.get('authorization');
-  if (!authHeader?.startsWith('Bearer ')) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const denied = await requireAdmin(request);
+  if (denied) return denied;
 
   try {
     const body = await request.json();
@@ -47,13 +59,14 @@ export async function POST(request) {
 
     const { data, error } = await supabaseAdmin
       .from('products')
-      .insert(body)
+      .insert(pick(body, PRODUCT_FIELDS))
       .select()
       .single();
 
     if (error) throw error;
     return NextResponse.json({ product: data }, { status: 201 });
   } catch (error) {
+    console.error('Create product error:', error);
     return NextResponse.json({ error: 'Failed to create product' }, { status: 500 });
   }
 }

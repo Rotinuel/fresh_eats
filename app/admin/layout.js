@@ -20,7 +20,7 @@ const NAV = [
 ];
 
 export default function AdminLayout({ children }) {
-  const { isAuthenticated, logout, _hasHydrated } = useAdminAuth();
+  const { isAuthenticated, logout, _hasHydrated, getAuthHeader } = useAdminAuth();
   const router = useRouter();
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -30,6 +30,19 @@ export default function AdminLayout({ children }) {
       router.replace('/admin/login');
     }
   }, [isAuthenticated, _hasHydrated, pathname]);
+
+  // Saved tokens expire after 24h — check with the server and sign out if it's no longer valid
+  useEffect(() => {
+    if (!_hasHydrated || !isAuthenticated) return;
+    fetch('/api/admin/session', { headers: getAuthHeader() })
+      .then((res) => {
+        if (res.status === 401) {
+          logout();
+          router.replace('/admin/login');
+        }
+      })
+      .catch(() => {});
+  }, [_hasHydrated, isAuthenticated, pathname]);
 
   if (pathname === '/admin/login') return children;
 

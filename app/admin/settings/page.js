@@ -22,9 +22,7 @@ export default function AdminSettingsPage() {
     fetch('/api/settings')
       .then((r) => r.json())
       .then((data) => {
-        if (data.settings) setSettings(data.settings);
-
-        setSettings(data);
+        if (data.settings) setSettings((s) => ({ ...s, ...data.settings }));
       })
       .finally(() => setLoading(false));
   }, []);

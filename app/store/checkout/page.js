@@ -7,9 +7,8 @@ import { ShieldCheck, Loader2, ArrowLeft, MessageCircle } from 'lucide-react';
 import { useCartStore } from '@/hooks/useCart';
 import { formatCurrency } from '@/lib/utils';
 import { generateWhatsAppOrderLink } from '@/lib/whatsapp';
+import { useStoreSettings } from '@/hooks/useStoreSettings';
 import toast from 'react-hot-toast';
-
-const DELIVERY_FEE = 1500;
 
 const NIGERIAN_STATES = [
   'Abia', 'Adamawa', 'Akwa Ibom', 'Anambra', 'Bauchi', 'Bayelsa', 'Benue',
@@ -22,8 +21,10 @@ const NIGERIAN_STATES = [
 export default function CheckoutPage() {
   const router = useRouter();
   const { items, clearCart } = useCartStore();
+  const { deliveryFee, minOrderAmount, storeOpen, whatsappNumber } = useStoreSettings();
   const subtotal = items.reduce((s, i) => s + i.price * i.quantity, 0);
-  const total = subtotal + DELIVERY_FEE;
+  const total = subtotal + deliveryFee;
+  const belowMinimum = subtotal < minOrderAmount;
 
   const [form, setForm] = useState({
     customer_name: '',
@@ -66,16 +67,28 @@ export default function CheckoutPage() {
       return;
     }
 
+    if (!storeOpen) {
+      toast.error('Sorry, the store is currently closed.');
+      return;
+    }
+
+    if (belowMinimum) {
+      toast.error(`Minimum order is ${formatCurrency(minOrderAmount)}`);
+      return;
+    }
+
     setLoading(true);
     try {
-      const orderData = { ...form, items };
+      // Only IDs + quantities are sent; the server looks up prices and works out the total
+      const orderData = {
+        ...form,
+        items: items.map(({ id, quantity }) => ({ id, quantity })),
+      };
 
       const initRes = await fetch('/api/paystack/initialize', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          email: form.customer_email,
-          amount: total,
           order_data: orderData,
         }),
       });
@@ -100,7 +113,7 @@ export default function CheckoutPage() {
       toast.error('Please fill all required fields');
       return;
     }
-    const link = generateWhatsAppOrderLink({ ...form, items, total });
+    const link = generateWhatsAppOrderLink({ ...form, items, total }, whatsappNumber);
     window.open(link, '_blank');
   };
 
@@ -207,7 +220,7 @@ export default function CheckoutPage() {
                 <span>Subtotal</span><span>{formatCurrency(subtotal)}</span>
               </div>
               <div className="flex justify-between text-gray-400">
-                <span>Delivery</span><span>{formatCurrency(DELIVERY_FEE)}</span>
+                <span>Delivery</span><span>{formatCurrency(deliveryFee)}</span>
               </div>
               <div className="flex justify-between text-white font-bold text-base pt-2 border-t border-dark-600">
                 <span>Total</span>
@@ -220,9 +233,18 @@ export default function CheckoutPage() {
           <div className="card p-6 space-y-3">
             <h2 className="text-white font-semibold mb-2">Payment</h2>
 
+            {!storeOpen && (
+              <p className="text-red-400 text-sm">The store is currently closed and not taking orders.</p>
+            )}
+            {storeOpen && belowMinimum && (
+              <p className="text-yellow-400 text-sm">
+                Minimum order is {formatCurrency(minOrderAmount)}. Add {formatCurrency(minOrderAmount - subtotal)} more to check out.
+              </p>
+            )}
+
             <button
               onClick={handlePaystack}
-              disabled={loading}
+              disabled={loading || !storeOpen || belowMinimum}
               className="btn-primary w-full flex items-center justify-center gap-2 text-base"
             >
               {loading ? (

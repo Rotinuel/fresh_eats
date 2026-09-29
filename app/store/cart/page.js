@@ -5,13 +5,13 @@ import Link from 'next/link';
 import { Minus, Plus, Trash2, ShoppingBag, ArrowRight } from 'lucide-react';
 import { useCartStore } from '@/hooks/useCart';
 import { formatCurrency } from '@/lib/utils';
-
-const DELIVERY_FEE = 1500;
+import { useStoreSettings } from '@/hooks/useStoreSettings';
 
 export default function CartPage() {
   const { items, updateQuantity, removeItem, clearCart } = useCartStore();
+  const { deliveryFee } = useStoreSettings();
   const subtotal = items.reduce((s, i) => s + i.price * i.quantity, 0);
-  const total = subtotal + (items.length ? DELIVERY_FEE : 0);
+  const total = subtotal + (items.length ? deliveryFee : 0);
 
   if (!items.length) {
     return (
@@ -91,7 +91,7 @@ export default function CartPage() {
               </div>
               <div className="flex justify-between text-gray-400">
                 <span>Delivery Fee</span>
-                <span>{formatCurrency(DELIVERY_FEE)}</span>
+                <span>{formatCurrency(deliveryFee)}</span>
               </div>
               <div className="flex justify-between text-white font-bold text-base pt-3 border-t border-dark-600">
                 <span>Total</span>

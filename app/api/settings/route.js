@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabase, createAdminClient } from '@/lib/supabase';
+import { requireAdmin } from '@/lib/auth';
 
 export async function GET() {
   try {
@@ -21,16 +22,18 @@ export async function GET() {
 }
 
 export async function POST(request) {
-  const authHeader = request.headers.get('authorization');
-  if (!authHeader?.startsWith('Bearer ')) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const denied = await requireAdmin(request);
+  if (denied) return denied;
 
   try {
     const body = await request.json();
     const supabaseAdmin = createAdminClient();
 
-    const upserts = Object.entries(body).map(([key, value]) => ({
+    const ALLOWED_KEYS = ['store_name', 'delivery_fee', 'min_order_amount', 'whatsapp_number', 'store_open'];
+
+    const upserts = Object.entries(body)
+      .filter(([key]) => ALLOWED_KEYS.includes(key))
+      .map(([key, value]) => ({
       key,
       value: String(value),
       updated_at: new Date().toISOString(),

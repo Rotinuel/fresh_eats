@@ -111,6 +111,9 @@ CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
 CREATE INDEX IF NOT EXISTS idx_orders_email ON orders(customer_email);
 CREATE INDEX IF NOT EXISTS idx_orders_number ON orders(order_number);
 CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created_at DESC);
+-- One order per Paystack payment reference (prevents duplicate orders)
+CREATE UNIQUE INDEX IF NOT EXISTS orders_payment_reference_key
+  ON orders (payment_reference) WHERE payment_reference IS NOT NULL;
 
 -- ============================================================
 -- ROW LEVEL SECURITY
@@ -119,6 +122,8 @@ ALTER TABLE products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE categories ENABLE ROW LEVEL SECURITY;
 ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE store_settings ENABLE ROW LEVEL SECURITY;
+-- No policies on admin_sessions: only the service-role key (server) can access it
+ALTER TABLE admin_sessions ENABLE ROW LEVEL SECURITY;
 
 -- Products: public read, service-role write
 CREATE POLICY "Public can read available products"
@@ -139,12 +144,7 @@ CREATE POLICY "Service role manages categories"
   ON categories FOR ALL
   USING (auth.role() = 'service_role');
 
--- Orders: service role full access, anon can insert
-CREATE POLICY "Anyone can create orders"
-  ON orders FOR INSERT
-  TO anon, authenticated
-  WITH CHECK (TRUE);
-
+-- Orders: service role only. Orders are created through the API, never directly by the public.
 CREATE POLICY "Service role manages all orders"
   ON orders FOR ALL
   USING (auth.role() = 'service_role');

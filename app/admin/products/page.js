@@ -26,7 +26,7 @@ export default function AdminProductsPage() {
     setLoading(true);
     try {
       const [pRes, cRes] = await Promise.all([
-        fetch('/api/products', { headers: getAuthHeader() }),
+        fetch('/api/products?all=true', { headers: getAuthHeader() }),
         fetch('/api/categories'),
       ]);
       const [p, c] = await Promise.all([pRes.json(), cRes.json()]);

@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabase, createAdminClient } from '@/lib/supabase';
+import { requireAdmin, pick } from '@/lib/auth';
+import { CATEGORY_FIELDS } from '@/lib/fields';
 
 export async function GET() {
   try {
@@ -16,10 +18,8 @@ export async function GET() {
 }
 
 export async function POST(request) {
-  const authHeader = request.headers.get('authorization');
-  if (!authHeader?.startsWith('Bearer ')) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const denied = await requireAdmin(request);
+  if (denied) return denied;
 
   try {
     const body = await request.json();
@@ -27,13 +27,14 @@ export async function POST(request) {
 
     const { data, error } = await supabaseAdmin
       .from('categories')
-      .insert(body)
+      .insert(pick(body, CATEGORY_FIELDS))
       .select()
       .single();
 
     if (error) throw error;
     return NextResponse.json({ category: data }, { status: 201 });
   } catch (error) {
+    console.error('Create category error:', error);
     return NextResponse.json({ error: 'Failed to create category' }, { status: 500 });
   }
 }
